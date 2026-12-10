@@ -27,7 +27,7 @@ jobs:
       - run: mise run licenses
       - name: Import release signing key
         id: signing
-        uses: crazy-max/ghaction-import-gpg@v7.0.0
+        uses: crazy-max/ghaction-import-gpg@v7.1.0
         with:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
       - uses: goreleaser/goreleaser-action@v7.3.0
