@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@v5.5.0
         with:
-          version: 2026.12.2
+          version: 2026.12.6
       - name: Verify the Actions lockfile
         env:
           GH_TOKEN: ${{ github.token }}
