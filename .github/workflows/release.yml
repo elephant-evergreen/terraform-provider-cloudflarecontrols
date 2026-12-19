@@ -20,7 +20,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: bin/release check-tag "$GITHUB_REF_NAME"
-      - uses: jdx/mise-action@v5.6.1
+      - uses: jdx/mise-action@v5.6.2
         with:
           version: 2026.12.9
       - run: mise run check
