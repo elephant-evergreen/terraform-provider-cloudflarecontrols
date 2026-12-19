@@ -5,7 +5,7 @@ Build and exercise the candidate locally before tagging. Use
 number for subsequent trials and use `v0.0.1` when the first generally
 selectable version is ready.
 
-Maintain the latest release. Ship verified fixes and improvements from `main` as soon as they are ready. We do not routinely backport fixes to older versions.
+Maintain the latest release. Ship verified fixes and improvements from `main` as soon as they are ready. We do not backport fixes to older versions.
 
 Prioritize security and usability over backward compatibility. Explain the benefit of each breaking change and give the user’s AI agent enough detail to prepare the migration and identify steps that require approval.
 
