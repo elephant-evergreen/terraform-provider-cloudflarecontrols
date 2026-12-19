@@ -203,9 +203,11 @@ func (m accountTokenModel) requestFields(ctx context.Context) (tokenFields, diag
 				diags.AddAttributeError(policyPath.AtName("effect"), "Invalid policy effect", "Use allow or deny.")
 			}
 			if known(policy.Resources) {
-				var scopes map[string]json.RawMessage
+				var scopes map[string]any
 				if err := json.Unmarshal(wire.Resources, &scopes); err != nil || len(scopes) == 0 {
 					diags.AddAttributeError(policyPath.AtName("resources"), "Invalid policy resources", "Use a nonempty JSON object of Cloudflare resource selectors.")
+				} else if hasNestedZone(scopes) {
+					diags.AddAttributeError(policyPath.AtName("resources"), "Nested zone ID", `The Cloudflare dashboard cannot edit individual zones nested under an account. Put each "com.cloudflare.api.account.zone.<ZONE_ID>": "*" directly in resources. Nest "com.cloudflare.api.account.zone.*": "*" only for all zones in an account.`)
 				}
 			}
 			if !policy.PermissionGroups.IsUnknown() && !policy.PermissionGroups.IsNull() {
@@ -241,6 +243,23 @@ func (m accountTokenModel) requestFields(ctx context.Context) (tokenFields, diag
 		}
 	}
 	return fields, diags
+}
+
+func hasNestedZone(scopes map[string]any) bool {
+	const account = "com.cloudflare.api.account."
+	for selector, scope := range scopes {
+		id, ok := strings.CutPrefix(selector, account)
+		if !ok || !accountIDPattern.MatchString(id) {
+			continue
+		}
+		children, _ := scope.(map[string]any)
+		for child := range children {
+			if zone, ok := strings.CutPrefix(child, account+"zone."); ok && zone != "*" && zone != "" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func parseTime(value types.String, field string, diags *diag.Diagnostics) *time.Time {

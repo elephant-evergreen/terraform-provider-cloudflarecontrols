@@ -30,6 +30,25 @@ saved plans. Store state and plans in an encrypted backend or other encrypted
 storage and restrict access. Avoid exposing the token in a root output or in
 debug and CI logs. [Terraform sensitive state](https://developer.hashicorp.com/terraform/language/manage-sensitive-data)
 
+## Choose the zone scope
+
+For specific zones, put each `"com.cloudflare.api.account.zone.<ZONE_ID>" = "*"`
+directly in the object passed to `jsonencode`, as above. Cloudflare may accept
+individual zones nested under an account, but the dashboard can report
+`Unexpected nested resource shape` and prevent editing. To repair an existing
+token, move the same zone keys to the top level and remove the empty account
+wrapper. Verify the plan updates only the intended policy in place.
+
+Use this broader scope only when granting access to **all zones in one account**.
+
+```terraform
+resources = jsonencode({
+  "com.cloudflare.api.account.${var.account_id}" = {
+    "com.cloudflare.api.account.zone.*" = "*"
+  }
+})
+```
+
 ## Adopt an existing token
 
 Match the token's current settings, then use its account ID and token ID.

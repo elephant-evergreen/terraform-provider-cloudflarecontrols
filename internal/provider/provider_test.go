@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -320,5 +321,71 @@ func TestTokenNoOpUpdateDoesNotWrite(t *testing.T) {
 	r.Update(ctx, resource.UpdateRequest{State: state, Plan: makePlan(t, accountTokenSchema(), &model)}, &resp)
 	if resp.Diagnostics.HasError() || !resp.State.Raw.Equal(state.Raw) {
 		t.Fatal("a state-only move failed to keep the token state")
+	}
+}
+
+func TestTokenZoneScope(t *testing.T) {
+	ctx := context.Background()
+	const zone = "com.cloudflare.api.account.zone.55555555555555555555555555555555"
+	const direct = `{"` + zone + `":"*"}`
+	const nested = `{"com.cloudflare.api.account.` + testAccount + `":` + direct + `}`
+	const wildcard = `{"com.cloudflare.api.account.` + testAccount + `":{"com.cloudflare.api.account.zone.*":"*"}}`
+	state := movedToken(t)
+	scope := path.Root("policies").AtListIndex(0).AtName("resources")
+	planFor := func(value types.String) tfsdk.Plan {
+		plan := tfsdk.Plan{Schema: state.Schema, Raw: state.Raw}
+		if d := plan.SetAttribute(ctx, scope, value); d.HasError() {
+			t.Fatal(d)
+		}
+		return plan
+	}
+	calls := 0
+	c := newClient(authToken, apiEndpoint, roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		calls++
+		endpoint := "/client/v4/accounts/" + testAccount + "/tokens/" + testTokenID
+		resources := nested
+		if calls == 1 {
+			checkRequest(t, req, http.MethodGet, endpoint)
+		} else {
+			checkRequest(t, req, http.MethodPut, endpoint)
+			body, err := io.ReadAll(req.Body)
+			if err != nil || !strings.Contains(string(body), `"resources":`+direct) || strings.Contains(string(body), issuedToken) {
+				t.Fatal("expected only the selected zone and no issued value")
+			}
+			resources = direct
+		}
+		return reply(req, 200, strings.Replace(tokenResult(false), `{"com.cloudflare.api.account.`+testAccount+`":"*"}`, resources, 1)), nil
+	}))
+	r := &accountTokenResource{api: c.token}
+	for _, value := range []types.String{types.StringUnknown(), types.StringValue(wildcard), types.StringValue(direct), types.StringValue(nested)} {
+		plan := planFor(value)
+		resp := resource.ValidateConfigResponse{}
+		r.ValidateConfig(ctx, resource.ValidateConfigRequest{Config: tfsdk.Config{Schema: plan.Schema, Raw: plan.Raw}}, &resp)
+		if value.ValueString() == nested {
+			if !resp.Diagnostics.HasError() || len(resp.Diagnostics.Errors()) != 1 || resp.Diagnostics[0].Summary() != "Nested zone ID" {
+				t.Fatal(resp.Diagnostics)
+			}
+		} else if resp.Diagnostics.HasError() {
+			t.Fatal(resp.Diagnostics)
+		}
+	}
+	bad := planFor(types.StringValue(nested))
+	create := resource.CreateResponse{State: state}
+	r.Create(ctx, resource.CreateRequest{Plan: bad}, &create)
+	update := resource.UpdateResponse{State: state}
+	r.Update(ctx, resource.UpdateRequest{State: state, Plan: bad}, &update)
+	if !create.Diagnostics.HasError() || !update.Diagnostics.HasError() || calls != 0 {
+		t.Fatal("nested zones must fail before any write")
+	}
+	read := resource.ReadResponse{State: state}
+	r.Read(ctx, resource.ReadRequest{State: state}, &read)
+	if read.Diagnostics.HasError() || !read.State.Raw.Equal(bad.Raw) {
+		t.Fatal("could not refresh existing nested scope", read.Diagnostics)
+	}
+	fixed := planFor(types.StringValue(direct))
+	update = resource.UpdateResponse{State: read.State}
+	r.Update(ctx, resource.UpdateRequest{State: read.State, Plan: fixed}, &update)
+	if update.Diagnostics.HasError() || calls != 2 || !update.State.Raw.Equal(fixed.Raw) {
+		t.Fatal("repair must preserve identity, issued value and other settings", update.Diagnostics)
 	}
 }
