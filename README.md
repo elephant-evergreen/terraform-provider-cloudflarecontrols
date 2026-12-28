@@ -23,6 +23,6 @@ what to check before applying either resource.
 
 ## Development
 
-Install the pinned tools with `mise install`, then run `mise run check`.
+Install the pinned tools with `mise install`. Run `mise run check` for the daily formatting, module, vet, and test check, and `mise run check:finish` before pushing or publishing for builds, vulnerability checks, examples, and generated documentation.
 See [the release procedure](RELEASE.md) for signed packages and Registry
 verification.

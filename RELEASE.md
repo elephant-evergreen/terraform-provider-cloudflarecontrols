@@ -11,7 +11,7 @@ Prioritize security and usability over backward compatibility. Explain the benef
 
 Keep existing settings, issued values and resource identities intact. Prefer automatic state upgrades. Before shipping a breaking change, test the migration with representative configuration and state. In the release notes, give users and agents the affected versions and resources, prerequisites, backup steps, relevant HCL before and after, any state moves, the expected plan and recovery steps. Stop before applying on any unexpected change. Flag state upgrades that prevent downgrades.
 
-1. Run `mise run check`. Exercise a new configuration and an account-token
+1. Run `mise run check:finish`. Exercise a new configuration and an account-token
    state move with fixture credentials. Keep owner credentials and states
    out of repository artifacts.
 2. Add `release-notes/<tag>.md`. Note any prerequisites for existing resources
